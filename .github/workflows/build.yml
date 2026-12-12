@@ -24,21 +24,21 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - uses: android-actions/setup-android@v3
-      - name: Install Android SDK 35
-        run: |
-          yes | sdkmanager --licenses >/dev/null 2>&1 || true
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.11.1
       - name: Build APK
         working-directory: ${{ env.PROJ_DIR }}
         run: |
-          echo "sdk.dir=${ANDROID_HOME:-$ANDROID_SDK_ROOT}" > local.properties
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "sdk.dir=$SDK_DIR" > local.properties
+          SDKMGR="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDKMGR" ]; then
+            yes | "$SDKMGR" --licenses >/dev/null 2>&1 || true
+          fi
           set -o pipefail
           gradle assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log || {
-            echo "::error::$(grep -E 'e: |ERROR:|FAILURE:|Exception|What went wrong|not found' build.log | head -n 12 | tr '\n' ' ')"
+            echo "::error::$(grep -E 'e: |ERROR:|FAILURE:|Exception|What went wrong|not found|AAPT' build.log | head -n 15 | tr '\n' ' ')"
             exit 1
           }
       - uses: actions/upload-artifact@v4
